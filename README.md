@@ -1,6 +1,21 @@
-# U-KAN Course Project
+# U-KAN for medical image segmentation
 
-This repository reproduces Segmentation U-KAN for 2D medical image segmentation and adds a lightweight attention-enhanced U-KAN variant. The implementation covers dataset preparation, deterministic splits, model training, evaluation, result aggregation, and reproducible visualization scripts.
+In this **team course project**, we reproduced U-KAN and asked whether adding attention to the skip connections would improve segmentation.
+
+**My contribution** · I added a lightweight attention module and led our team’s review of the results.
+
+## What changed with attention?
+
+We matched the data split, training budget (100 epochs) and random seed (2981) within each dataset. The attention variant scored lower on validation Dice in both comparisons.
+
+| Dataset | U-KAN | U-KAN + attention |
+| :--- | ---: | ---: |
+| BUSI · Breast ultrasound | 0.8147 | 0.8074 |
+| CVC-ClinicDB · Colonoscopy | 0.8810 | 0.8656 |
+
+Each comparison uses one seed. More paired runs would be needed to estimate how much the effect varies across seeds.
+
+[All recorded runs](experiments/tables/segmentation_results.csv) · [Training configurations](configs/) · [Attention module](src/ukan_course/models/attention.py)
 
 ## Repository
 
