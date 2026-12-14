@@ -2,12 +2,10 @@ function fig15_runtime_screenshots()
 %FIG15_RUNTIME_SCREENSHOTS Arrange real terminal captures as runtime evidence.
 
 paths = project_paths();
-workspace = fileparts(paths.root);
-screenshotDir = fullfile(workspace, '课程论文要求', '图片');
-
-busi = imread(fullfile(screenshotDir, 'busi_ukan代码最终过程.png'));
-cvc = imread(fullfile(screenshotDir, 'cvc_ukan代码运行最终过程-epoch100.png'));
-evaluation = imread(fullfile(screenshotDir, 'mess', '生成 metrics.csv 和预测 mask.png'));
+screenshotDir = fullfile(paths.output, 'captures');
+busi = imread(fullfile(screenshotDir, 'busi.png'));
+cvc = imread(fullfile(screenshotDir, 'cvc.png'));
+evaluation = imread(fullfile(screenshotDir, 'evaluation.png'));
 
 % Retain the late-epoch region where checkpoint saving and convergence are visible.
 busi = busi(max(1, round(size(busi, 1) * 0.35)):end, :, :);
@@ -29,7 +27,7 @@ show_capture(nexttile(layout, 3, [1, 2]), evaluation, ...
     '统一 evaluate.py：IoU/Dice、参数量、推理时间与预测 mask 生成');
 
 annotation(fig, 'textbox', [0.12, 0.002, 0.76, 0.03], ...
-    'String', '截图来源：作者在本地 Windows / Anaconda / PyTorch 环境实际运行项目时截取；MATLAB 仅负责裁切与排版。', ...
+    'String', '截图来源：本地提供的训练和评估截图，MATLAB 仅负责裁切与排版。', ...
     'EdgeColor', 'none', 'HorizontalAlignment', 'center', ...
     'FontSize', 10, 'Color', [0.30, 0.34, 0.38]);
 

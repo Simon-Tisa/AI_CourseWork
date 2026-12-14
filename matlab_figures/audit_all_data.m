@@ -1,16 +1,19 @@
 function audit_all_data()
-%AUDIT_ALL_DATA Independently recompute and verify every plotted metric.
+%AUDIT_ALL_DATA Check public CSVs and splits, plus any local experiment outputs.
 
 paths = project_paths();
 summary = readtable(fullfile(paths.tables, 'segmentation_results.csv'), ...
     'TextType', 'string');
 metricNames = ["iou", "dice", "precision", "recall", "specificity"];
 
-recomputed = zeros(height(summary), numel(metricNames));
-pixelStats = zeros(height(summary), 4);
-predictionCounts = zeros(height(summary), 1);
+assert(height(summary) > 0 && numel(unique(summary.name)) == height(summary), ...
+    'Expected a nonempty summary with one row per run.');
+messages = strings(0, 1);
+recomputed = nan(height(summary), numel(metricNames));
+pixelStats = nan(height(summary), 4);
+predictionCounts = nan(height(summary), 1);
 splitCounts = zeros(height(summary), 1);
-perRunMaxDiff = zeros(height(summary), 1);
+perRunMaxDiff = nan(height(summary), 1);
 metricsCsvMaxDiff = zeros(height(summary), 1);
 
 for runIndex = 1:height(summary)
@@ -19,7 +22,30 @@ for runIndex = 1:height(summary)
     seed = summary.seed(runIndex);
     splitPath = fullfile(paths.splits, dataset + "_seed" + seed + "_val.txt");
     ids = read_id_list(splitPath);
+    assert(~isempty(ids) && numel(unique(ids)) == numel(ids), ...
+        'Expected distinct validation IDs in %s.', splitPath);
     splitCounts(runIndex) = numel(ids);
+
+    % Always verify committed results, even without masks or model weights.
+    runMetrics = readtable(fullfile(paths.results, runName, 'metrics.csv'), ...
+        'TextType', 'string');
+    assert(height(runMetrics) == 1 && runMetrics.name == runName && ...
+        runMetrics.dataset == dataset && runMetrics.seed == seed, ...
+        'Run identity mismatch for %s.', runName);
+    summaryValues = summary{runIndex, metricNames};
+    runValues = runMetrics{1, metricNames};
+    assert(all(isfinite([summaryValues runValues])), ...
+        'Non-finite metrics for %s.', runName);
+    metricsCsvMaxDiff(runIndex) = max(abs(summaryValues - runValues));
+    assert(metricsCsvMaxDiff(runIndex) < 1e-12, ...
+        'Summary and metrics.csv disagree for %s.', runName);
+
+    if ~isfolder(fullfile(paths.data, dataset, 'masks', '0')) || ...
+            ~isfolder(fullfile(paths.results, runName, 'predictions'))
+        messages(end + 1, 1) = "SKIPPED pixel audit for " + runName + ...
+            " (local masks or predictions unavailable)"; %#ok<AGROW>
+        continue
+    end
 
     tp = 0;
     fp = 0;
@@ -53,20 +79,11 @@ for runIndex = 1:height(summary)
         safe_divide(tn, tn + fp)
     ]';
     recomputed(runIndex, :) = values;
-
-    summaryValues = zeros(1, numel(metricNames));
-    for metricIndex = 1:numel(metricNames)
-        summaryValues(metricIndex) = summary.(metricNames(metricIndex))(runIndex);
-    end
     perRunMaxDiff(runIndex) = max(abs(values - summaryValues));
-
-    runMetrics = readtable(fullfile(paths.results, runName, 'metrics.csv'), ...
-        'TextType', 'string');
-    runValues = zeros(1, numel(metricNames));
-    for metricIndex = 1:numel(metricNames)
-        runValues(metricIndex) = runMetrics.(metricNames(metricIndex))(1);
-    end
-    metricsCsvMaxDiff(runIndex) = max(abs(summaryValues - runValues));
+    assert(predictionCounts(runIndex) == splitCounts(runIndex), ...
+        'Prediction count mismatch for %s.', runName);
+    assert(perRunMaxDiff(runIndex) < 5e-6, ...
+        'Pixel metrics exceed the resize tolerance for %s.', runName);
 end
 
 audit = table( ...
@@ -85,33 +102,50 @@ audit = table( ...
 
 writetable(audit, fullfile(paths.output, 'data_integrity_audit.csv'));
 
-assert(all(splitCounts == predictionCounts), ...
-    'Prediction count does not match validation split count.');
-assert(max(perRunMaxDiff) < 5e-6, ...
-    'Recomputed prediction metrics exceed the accepted resize tolerance.');
-assert(max(metricsCsvMaxDiff) < 1e-12, ...
-    'segmentation_results.csv differs from per-run metrics.csv.');
+for dataset = ["busi", "cvc"]
+    if isfolder(fullfile(paths.data, dataset, 'masks', '0'))
+        audit_mask_statistics(paths, dataset);
+    else
+        messages(end + 1, 1) = "SKIPPED mask statistics for " + dataset + ...
+            " (local masks unavailable)"; %#ok<AGROW>
+    end
+end
 
-audit_mask_statistics(paths);
-audit_supplemental_tables(paths, summary);
-audit_training_logs(paths, summary);
+if isfile(fullfile(paths.tables, 'busi_seed_stability.csv'))
+    audit_busi_table(paths, summary);
+else
+    messages(end + 1, 1) = "SKIPPED busi_seed_stability.csv (optional)";
+end
+if isfile(fullfile(paths.tables, 'cvc_continued_training.csv'))
+    audit_cvc_table(paths, summary);
+else
+    messages(end + 1, 1) = "SKIPPED cvc_continued_training.csv (optional)";
+end
+
+for runIndex = 1:height(summary)
+    runName = summary.name(runIndex);
+    logPath = fullfile(paths.results, runName, 'log.csv');
+    if isfile(logPath)
+        audit_training_log(logPath, runName);
+    else
+        messages(end + 1, 1) = "SKIPPED training log for " + runName + ...
+            " (local log unavailable)"; %#ok<AGROW>
+    end
+end
 
 reportPath = fullfile(paths.output, 'data_integrity_audit.txt');
 fileId = fopen(reportPath, 'w', 'n', 'UTF-8');
+assert(fileId >= 0, 'Cannot write %s.', reportPath);
 cleanup = onCleanup(@() fclose(fileId));
-fprintf(fileId, 'DATA INTEGRITY AUDIT: PASS\n');
-fprintf(fileId, 'Runs checked: %d\n', height(summary));
-fprintf(fileId, 'Total validation predictions checked: %d\n', sum(predictionCounts));
-fprintf(fileId, 'Maximum metric difference vs summary: %.17g\n', max(perRunMaxDiff));
-fprintf(fileId, 'Maximum summary vs per-run metrics.csv difference: %.17g\n', ...
-    max(metricsCsvMaxDiff));
-fprintf(fileId, ['BUSI differences below 5e-6 are caused by MATLAB/OpenCV ' ...
-    'nearest-neighbor boundary indexing; all four-decimal reported values agree.\n']);
-fprintf(fileId, 'Mask statistics, supplemental tables and training logs: PASS\n');
-
-fprintf('DATA INTEGRITY AUDIT: PASS\n');
-fprintf('runs=%d predictions=%d max_diff=%.17g\n', ...
-    height(summary), sum(predictionCounts), max(perRunMaxDiff));
+for out = [1 fileId]
+    fprintf(out, 'PASS: %d per-run metrics files and validation lists.\n', height(summary));
+    fprintf(out, 'Pixel audits completed: %d/%d runs, %d predictions.\n', ...
+        nnz(isfinite(predictionCounts)), height(summary), sum(predictionCounts, 'omitnan'));
+    fprintf(out, 'Optional checks skipped: %d.\n', numel(messages));
+    for index = 1:numel(messages)
+        fprintf(out, '%s\n', messages(index));
+    end
+end
 end
 
 function value = safe_divide(numerator, denominator)
@@ -122,29 +156,26 @@ else
 end
 end
 
-function audit_mask_statistics(paths)
+function audit_mask_statistics(paths, dataset)
 expected = struct( ...
     'busi', [780, 0.0782656678353302], ...
     'cvc', [612, 0.09300126662354757]);
-datasets = ["busi", "cvc"];
-
-for dataset = datasets
-    files = dir(fullfile(paths.data, dataset, 'masks', '0', '*.png'));
-    ratios = zeros(numel(files), 1);
-    for index = 1:numel(files)
-        mask = read_binary_mask(fullfile(files(index).folder, files(index).name));
-        ratios(index) = mean(mask(:));
-    end
-    target = expected.(dataset);
-    assert(numel(files) == target(1), 'Unexpected %s mask count.', dataset);
-    assert(abs(mean(ratios) - target(2)) < 1e-14, ...
-        'Unexpected %s mean mask ratio.', dataset);
+files = dir(fullfile(paths.data, dataset, 'masks', '0', '*.png'));
+ratios = zeros(numel(files), 1);
+for index = 1:numel(files)
+    mask = read_binary_mask(fullfile(files(index).folder, files(index).name));
+    ratios(index) = mean(mask(:));
 end
+target = expected.(dataset);
+assert(numel(files) == target(1), 'Unexpected %s mask count.', dataset);
+assert(abs(mean(ratios) - target(2)) < 1e-14, ...
+    'Unexpected %s mean mask ratio.', dataset);
 end
 
-function audit_supplemental_tables(paths, summary)
+function audit_busi_table(paths, summary)
 seedTable = readtable(fullfile(paths.tables, 'busi_seed_stability.csv'), ...
     'TextType', 'string');
+assert(height(seedTable) == 2, 'Expected two BUSI variants.');
 variants = ["U-KAN(no-KAN)", "U-KAN"];
 runPairs = {
     ["busi_no_kan_seed2981", "busi_no_kan_seed6142"]
@@ -153,7 +184,8 @@ runPairs = {
 
 for index = 1:2
     assert(seedTable.variant(index) == variants(index));
-    rows = ismember(summary.name, runPairs{index});
+    [found, rows] = ismember(runPairs{index}, summary.name);
+    assert(all(found), 'Missing BUSI seed pair.');
     iou = summary.iou(rows);
     dice = summary.dice(rows);
     assert(abs(seedTable.seed2981_iou(index) - round(iou(1), 4)) < 1e-12);
@@ -163,9 +195,13 @@ for index = 1:2
     assert(abs(seedTable.mean_iou(index) - round(mean(iou), 4)) < 1e-12);
     assert(abs(seedTable.mean_dice(index) - round(mean(dice), 4)) < 1e-12);
 end
+end
 
+function audit_cvc_table(paths, summary)
 continueTable = readtable(fullfile(paths.tables, 'cvc_continued_training.csv'), ...
     'TextType', 'string');
+assert(isequal(continueTable.name, ["cvc_ukan_seed2981"; "cvc_ukan_seed2981_ft50"]), ...
+    'Expected the CVC baseline followed by the continued run.');
 for index = 1:height(continueTable)
     row = summary.name == continueTable.name(index);
     assert(nnz(row) == 1);
@@ -174,21 +210,16 @@ for index = 1:height(continueTable)
 end
 end
 
-function audit_training_logs(paths, summary)
-for runIndex = 1:height(summary)
-    runName = summary.name(runIndex);
-    logPath = fullfile(paths.results, runName, 'log.csv');
-    assert(isfile(logPath), 'Missing training log: %s', logPath);
-    logTable = readtable(logPath);
-    expectedRows = 100;
-    if contains(runName, "_ft50")
-        expectedRows = 50;
-    end
-    assert(height(logTable) == expectedRows, ...
-        'Unexpected epoch count for %s.', runName);
-    assert(all(logTable.epoch' == 0:(expectedRows - 1)), ...
-        'Epoch sequence is not continuous for %s.', runName);
-    assert(all(isfinite(logTable.loss)) && all(isfinite(logTable.val_iou)), ...
-        'Non-finite training values found for %s.', runName);
+function audit_training_log(logPath, runName)
+logTable = readtable(logPath);
+expectedRows = 100;
+if contains(runName, "_ft50")
+    expectedRows = 50;
 end
+assert(height(logTable) == expectedRows, ...
+    'Unexpected epoch count for %s.', runName);
+assert(all(logTable.epoch' == 0:(expectedRows - 1)), ...
+    'Epoch sequence is not continuous for %s.', runName);
+assert(all(isfinite(logTable.loss)) && all(isfinite(logTable.val_iou)), ...
+    'Non-finite training values found for %s.', runName);
 end

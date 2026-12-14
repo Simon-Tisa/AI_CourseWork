@@ -10,7 +10,7 @@ At each of four scales, the decoder adds the corresponding encoder features to i
 
 ## Validation results
 
-We used the same split within each dataset, a 100-epoch budget, 256 × 256 inputs and seed `2981`. Higher Dice scores indicate greater overlap with the reference mask.
+We compared four models on the same image-level split within each dataset, using 256 × 256 inputs, 100 epochs and seed `2981`. The table reports validation Dice from [checkpoint evaluation](scripts/evaluate.py). Higher scores indicate greater overlap with the reference mask.
 
 | Model | Parameters | BUSI Dice | CVC-ClinicDB Dice |
 | :--- | ---: | ---: | ---: |
@@ -19,9 +19,11 @@ We used the same split within each dataset, a 100-epoch budget, 256 × 256 input
 | [U-KAN](src/ukan_course/models/ukan.py) | 6,356,689 | **0.8147** | **0.8810** |
 | [U-KAN with attention](src/ukan_course/models/attention.py) | 6,362,713 | 0.8074 | 0.8656 |
 
-**Attention.** Validation Dice fell by 0.74 percentage points on BUSI and 1.54 points on CVC-ClinicDB. We have one matched seed for the attention comparison. Repeated paired runs would help assess how much those differences vary.
+**Attention.** Validation Dice fell by 0.74 percentage points on BUSI and 1.54 points on CVC-ClinicDB. These paired runs cover one seed and one training budget. Additional runs with seed `6142` or extended training have no matched attention counterpart.
 
-**KAN ablation.** Replacing the KAN layers with linear layers also lowered Dice. This change reduced the parameter count from 6.36M to 2.76M, so the comparison leaves the effect of model capacity unresolved.
+**KAN ablation.** Replacing the KAN layers with linear layers lowered Dice in the checkpoint evaluations. This change reduced the parameter count from 6.36M to 2.76M, so the comparison leaves the effect of model capacity unresolved.
+
+**A discrepancy on BUSI.** At seed `2981`, the best logged validation IoU favored the model without KAN layers (0.6793 vs. 0.6581). Re-evaluating the saved checkpoints reversed the ranking (0.6486 vs. 0.6874). The [diagnostics](experiments/tables/training_diagnostics.csv) record both sets of values. The cause remains unresolved, so we treat the BUSI ablation as provisional.
 
 [All runs and metrics](experiments/tables/segmentation_results.csv) · [Training diagnostics](experiments/tables/training_diagnostics.csv) · [Configurations](configs/) · [Split lists](data/splits/)
 
@@ -47,11 +49,20 @@ Each row shows the image, reference mask, U-KAN prediction, attention prediction
 
 ## Reproduction guide
 
-The metrics and galleries above are available directly in this repository. To run the experiments locally, clone the course branch and install the dependencies in an activated Python environment.
-
 ```bash
 git clone --branch course-paper-ukan https://github.com/Simon-Tisa/AI_CourseWork.git
 cd AI_CourseWork
+```
+
+A fresh clone includes [per-run metrics](experiments/results/), split lists, summary tables and the figures above. From the repository root, you can use MATLAB to check the tables and regenerate four figures without downloading images or training models. The [MATLAB guide](matlab_figures/README.md) lists optional inputs and explains skipped checks.
+
+```powershell
+matlab -batch "cd('matlab_figures'); run_all_figures; audit_all_data"
+```
+
+To train locally, install the Python dependencies in an activated environment from the repository root.
+
+```bash
 python -m pip install -r requirements.txt
 python scripts/doctor_env.py
 ```
@@ -192,12 +203,6 @@ experiments/tables/segmentation_results.csv      Aggregated metrics table.
 experiments/tables/training_diagnostics.csv      Training-curve diagnostics.
 experiments/figures/*.png                        Python-generated figures.
 matlab_figures/output/*.png                      MATLAB-generated figures.
-```
-
-Optional MATLAB visualizations and data checks:
-
-```powershell
-matlab -batch "cd('matlab_figures'); run_all_figures; audit_all_data"
 ```
 
 </details>

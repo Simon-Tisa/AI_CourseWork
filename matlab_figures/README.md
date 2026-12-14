@@ -1,6 +1,30 @@
-# MATLAB Result Visualization Scripts
+# MATLAB figures and data checks
 
-This folder contains MATLAB scripts for regenerating data-driven result figures from the experiment outputs. Generated PNG/PDF files are written to `matlab_figures/output/`, which is ignored by Git.
+Run the following command from the repository root. The plotting scripts use MATLAB functions such as `clim`, `tiledlayout` and `exportgraphics`. You can also run `audit_all_data` on its own from this directory.
+
+```bash
+matlab -batch "cd('matlab_figures'); run_all_figures; audit_all_data"
+```
+
+## What a fresh clone supports
+
+The [results table](../experiments/tables/segmentation_results.csv) supplies figures 03, 10, 11 and 14. These cover model comparisons, inference cost, a metric heatmap and the original workflow. Figure 14 describes the original hardware and training setup. It does not measure your machine.
+
+The audit checks validation IDs and compares five segmentation metrics for each run with its own `metrics.csv`. These checks establish agreement between the archived tables. Testing the underlying predictions requires local masks and predictions. See the [BUSI discrepancy](../README.md#validation-results) for the difference between logged and re-evaluated IoU.
+
+The batch reports `SKIPPED` for missing optional inputs. Missing required tables, malformed inputs, incomplete predictions during a pixel audit and errors in a selected plot still fail. Outputs go to the Git-ignored `matlab_figures/output/` directory. See `data_integrity_audit.txt` for coverage and `data_integrity_audit.csv` for per-run results. Unavailable pixel measurements are left missing.
+
+## Optional local inputs
+
+| Figures | Inputs relative to the repository root |
+| :--- | :--- |
+| 01, 02 | Processed masks in `data/processed/<dataset>/masks/0/`, plus `images/` under each dataset for 01 |
+| 04, 05 | `experiments/results/<run>/log.csv` for all four main runs of the corresponding dataset |
+| 06–08, 12, 13 | Processed masks and `experiments/results/<run>/predictions/*.png` for the relevant models, plus processed images for 06–08 |
+| 09 | `experiments/tables/busi_seed_stability.csv` and `experiments/tables/cvc_continued_training.csv` |
+| 15 | Local screenshots named `busi.png`, `cvc.png` and `evaluation.png` under `matlab_figures/output/captures/` |
+
+The [training guide](../README.md#reproduction-guide) explains how to generate masks, logs and predictions. The audit checks each optional table, dataset and run independently. Once a run's prediction and mask directories exist, every validation image must have a matching mask and prediction.
 
 ## Scripts
 
@@ -17,24 +41,7 @@ This folder contains MATLAB scripts for regenerating data-driven result figures 
 - `fig11_metric_heatmap.m`: metric heatmap.
 - `fig12_failure_distribution_size.m`: per-image Dice distribution and lesion-size grouping.
 - `fig13_error_composition.m`: false-positive and false-negative error composition.
-- `audit_all_data.m`: consistency checks for result CSV files, masks, predictions, and split files.
-- `run_all_figures.m`: runs the visualization scripts in sequence.
-
-## Usage
-
-Run from the project root:
-
-```powershell
-matlab -batch "cd('matlab_figures'); run_all_figures; audit_all_data"
-```
-
-The scripts read from:
-
-- `experiments/tables/*.csv`
-- `experiments/results/*/log.csv`
-- `experiments/results/*/predictions/*.png`
-- `data/processed/*/images`
-- `data/processed/*/masks/0`
-- `data/splits/*_val.txt`
-
-All plotted values are loaded from local experiment artifacts rather than typed manually into the MATLAB scripts.
+- `fig14_runtime_evidence.m`: original workflow and selected metrics.
+- `fig15_runtime_screenshots.m`: optional training and evaluation captures.
+- `audit_all_data.m`: checks archived results and available local evidence.
+- `run_all_figures.m`: selects figures based on available inputs.
