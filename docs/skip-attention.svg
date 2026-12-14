@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="256" viewBox="0 0 1080 256" role="img" aria-labelledby="title">
+<title id="title">Attention at each of four skip connections</title>
+<defs><linearGradient id="bg" x2="1" y2=".4"><stop stop-color="#0b1b33"/><stop offset="1" stop-color="#122d50"/></linearGradient><pattern id="gr" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="3" cy="4" r="1.1" fill="#98cded" opacity=".13"/></pattern></defs>
+<rect width="1080" height="256" fill="url(#bg)" rx="20"/><rect width="1080" height="256" fill="url(#gr)" rx="20"/>
+<g font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" text-anchor="middle" fill="#e1f0ff">
+<text x="36" y="50" fill="#71e1d7" font-size="19" font-weight="700" text-anchor="start" letter-spacing="2.4">ATTENTION-U-KAN</text>
+<text x="1040" y="50" fill="#cbddf4" font-size="21" font-weight="500" text-anchor="end" >Decoder  /  repeated at four scales</text>
+<rect x="36" y="79" width="188" height="53" fill="#152f4d" stroke="#3b5e7c" stroke-width="1.6" rx="12"/>
+<text x="130" y="112" fill="#e6f4ff" font-size="22" font-weight="550" text-anchor="middle" >Encoder skip</text>
+<rect x="36" y="164" width="188" height="53" fill="#152f4d" stroke="#3b5e7c" stroke-width="1.6" rx="12"/>
+<text x="130" y="197" fill="#e6f4ff" font-size="22" font-weight="550" text-anchor="middle" >Upsampled</text>
+<path d="M224 106H255Q268 106 268 119V177Q268 190 255 190H224" fill="none" stroke="#91afcd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M268 148H294m-8-7l8 7-8 7" fill="none" stroke="#92cde3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="298" y="118" width="60" height="60" fill="#133652" stroke="#73b2c1" stroke-width="1.6" rx="30"/>
+<path d="M316 148h24M328 136v24" fill="none" stroke="#c2f8fa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="328" y="204" fill="#b7c7e2" font-size="19" font-weight="500" text-anchor="middle" >Add</text>
+<path d="M359 148H409m-8-7l8 7-8 7" fill="none" stroke="#92cde3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="414" y="105" width="193" height="86" fill="#113f50" stroke="#35b9b2" stroke-width="1.6" rx="12"/>
+<text x="511" y="141" fill="#99f3e5" font-size="23" font-weight="650" text-anchor="middle" >Channel</text>
+<text x="511" y="170" fill="#e6f4ff" font-size="22" font-weight="500" text-anchor="middle" >attention</text>
+<path d="M608 148H636m-8-7l8 7-8 7" fill="none" stroke="#92cde3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="641" y="105" width="181" height="86" fill="#113f50" stroke="#35b9b2" stroke-width="1.6" rx="12"/>
+<text x="732" y="141" fill="#99f3e5" font-size="23" font-weight="650" text-anchor="middle" >Spatial</text>
+<text x="732" y="170" fill="#e6f4ff" font-size="22" font-weight="500" text-anchor="middle" >attention</text>
+<path d="M823 148H861m-8-7l8 7-8 7" fill="none" stroke="#92cde3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="865" y="105" width="179" height="86" fill="#243864" stroke="#8396d4" stroke-width="1.6" rx="12"/>
+<text x="955" y="141" fill="#e6f4ff" font-size="23" font-weight="650" text-anchor="middle" >Refined</text>
+<text x="955" y="170" fill="#e6f4ff" font-size="22" font-weight="500" text-anchor="middle" >features</text>
+</g>
+</svg>

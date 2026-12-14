@@ -1,45 +1,65 @@
 # U-KAN for medical image segmentation
 
-In this **team course project**, we reproduced U-KAN and asked whether adding attention to the skip connections would improve segmentation.
+**Team course project** · [Validation results](#validation-results) · [Prediction gallery](#prediction-gallery) · [Reproduction guide](#reproduction-guide)
 
-**My contribution** · I added a lightweight attention module and led our team’s review of the results.
+Does attention help U-KAN recover fine boundaries in ultrasound and colonoscopy images? Our team reproduced [U-KAN](https://github.com/CUHK-AIM-Group/U-KAN) and compared four models. I added a channel and spatial attention module and led our team’s review of the results.
 
-## What changed with attention?
+![At four decoder scales, the network adds the encoder skip features to the upsampled decoder features and applies channel attention followed by spatial attention.](docs/skip-attention.svg)
 
-We matched the data split, training budget (100 epochs) and random seed (2981) within each dataset. The attention variant scored lower on validation Dice in both comparisons.
+At each of four scales, the decoder adds the corresponding encoder features to its upsampled output. The [attention variant](src/ukan_course/models/attention_ukan.py) then reweights channels and spatial locations in sequence. The [baseline](src/ukan_course/models/ukan.py) passes this sum forward unchanged.
 
-| Dataset | U-KAN | U-KAN + attention |
-| :--- | ---: | ---: |
-| BUSI · Breast ultrasound | 0.8147 | 0.8074 |
-| CVC-ClinicDB · Colonoscopy | 0.8810 | 0.8656 |
+## Validation results
 
-Each comparison uses one seed. More paired runs would be needed to estimate how much the effect varies across seeds.
+We used the same split within each dataset, a 100-epoch budget, 256 × 256 inputs and seed `2981`. Higher Dice scores indicate greater overlap with the reference mask.
 
-[All recorded runs](experiments/tables/segmentation_results.csv) · [Training configurations](configs/) · [Attention module](src/ukan_course/models/attention.py)
+| Model | Parameters | BUSI Dice | CVC-ClinicDB Dice |
+| :--- | ---: | ---: | ---: |
+| [U-Net](src/ukan_course/models/unet.py) | 7,763,041 | 0.7782 | 0.8766 |
+| [U-KAN without KAN layers](configs/busi_no_kan.yaml) | 2,764,561 | 0.7869 | 0.8700 |
+| [U-KAN](src/ukan_course/models/ukan.py) | 6,356,689 | **0.8147** | **0.8810** |
+| [U-KAN with attention](src/ukan_course/models/attention.py) | 6,362,713 | 0.8074 | 0.8656 |
 
-## Repository
+**Attention.** Validation Dice fell by 0.74 percentage points on BUSI and 1.54 points on CVC-ClinicDB. We have one matched seed for the attention comparison. Repeated paired runs would help assess how much those differences vary.
 
-```text
-Repository: https://github.com/Simon-Tisa/AI_CourseWork/tree/course-paper-ukan
-Project path: course-paper-ukan branch root
-Branch: course-paper-ukan
-```
+**KAN ablation.** Replacing the KAN layers with linear layers also lowered Dice. This change reduced the parameter count from 6.36M to 2.76M, so the comparison leaves the effect of model capacity unresolved.
 
-Clone and enter the project folder:
+[All runs and metrics](experiments/tables/segmentation_results.csv) · [Training diagnostics](experiments/tables/training_diagnostics.csv) · [Configurations](configs/) · [Split lists](data/splits/)
 
-```powershell
-git clone https://github.com/Simon-Tisa/AI_CourseWork.git
+## Prediction gallery
+
+Each row shows the image, reference mask, U-KAN prediction, attention prediction and the attention model’s error map. **Red** marks false positives, **blue** marks false negatives and **white** marks correctly segmented foreground. Open a figure to inspect the boundary pixels.
+
+| BUSI · Breast ultrasound | CVC-ClinicDB · Colonoscopy |
+| :---: | :---: |
+| [![Four BUSI validation images, reference masks, both predictions and spatial error maps](experiments/figures/busi_prediction_comparison.png)](experiments/figures/busi_prediction_comparison.png) | [![Four CVC-ClinicDB validation images, reference masks, both predictions and spatial error maps](experiments/figures/cvc_prediction_comparison.png)](experiments/figures/cvc_prediction_comparison.png) |
+
+<details>
+<summary>Dataset samples and training curves</summary>
+
+| BUSI | CVC-ClinicDB |
+| :---: | :---: |
+| ![BUSI samples](experiments/figures/busi_samples.png) | ![CVC-ClinicDB samples](experiments/figures/cvc_samples.png) |
+| ![BUSI training curves](experiments/figures/busi_training_curves.png) | ![CVC-ClinicDB training curves](experiments/figures/cvc_training_curves.png) |
+
+[Prediction plotting script](scripts/visualize_predictions.py) · [MATLAB figures and audits](matlab_figures/README.md)
+
+</details>
+
+## Reproduction guide
+
+The metrics and galleries above are available directly in this repository. To run the experiments locally, clone the course branch and install the dependencies in an activated Python environment.
+
+```bash
+git clone --branch course-paper-ukan https://github.com/Simon-Tisa/AI_CourseWork.git
 cd AI_CourseWork
-git checkout course-paper-ukan
+python -m pip install -r requirements.txt
+python scripts/doctor_env.py
 ```
 
-## Environment
+<details>
+<summary>Environment, optional dependencies and Windows launcher</summary>
 
-The preferred interpreter is:
-
-```text
-C:\ProgramData\Anaconda\envs\torch\python.exe
-```
+The PowerShell launcher checks for the original training environment at `C:\ProgramData\Anaconda\envs\torch\python.exe`, then falls back to `python` on PATH if that interpreter is missing. Run the scripts directly with `python` to select your active environment explicitly.
 
 Run diagnostics:
 
@@ -76,7 +96,9 @@ Pillow
 tensorboardX
 ```
 
-## Data
+</details>
+
+### Data preparation
 
 Raw datasets are not committed to this repository. Download the public datasets manually and place them under `data/raw`. Processing scripts create standardized datasets under `data/processed`.
 
@@ -108,7 +130,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_python.ps1 .\s
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_python.ps1 .\scripts\dataset_report.py --dataset cvc
 ```
 
-## Reproducibility
+### Training and evaluation
 
 The project uses deterministic split files under `data/splits`. Main experiments use seed `2981`, and supplemental BUSI stability checks use seed `6142`.
 
@@ -119,6 +141,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_python.ps1 .\s
 ```
 
 Training starts from scratch. If an experiment directory already contains `log.csv`, use `--overwrite` intentionally or choose another `--run-name`/`--output-dir`.
+
+<details>
+<summary>Run all four models, evaluate checkpoints and regenerate the figures</summary>
 
 Run the main experiment matrix:
 
@@ -175,7 +200,12 @@ Optional MATLAB visualizations and data checks:
 matlab -batch "cd('matlab_figures'); run_all_figures; audit_all_data"
 ```
 
-## Project Structure
+</details>
+
+<details>
+<summary>Project structure and module reference</summary>
+
+### Project structure
 
 ```text
 configs/         YAML experiment configuration files.
@@ -187,7 +217,7 @@ experiments/     Metrics, prediction masks, logs, checkpoints, and generated fig
 matlab_figures/  MATLAB scripts for data-driven result visualizations.
 ```
 
-## Module Overview
+### Module overview
 
 ```text
 src/ukan_course/datasets/segmentation_dataset.py
@@ -231,7 +261,9 @@ plot_training_curves.py             Draw training curves from log.csv files.
 visualize_predictions.py            Create qualitative prediction comparison figures.
 ```
 
-## Tests
+</details>
+
+### Tests
 
 Run lightweight tests after installing optional dependencies:
 
@@ -241,6 +273,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_python.ps1 -m 
 
 The tests cover dataset loading, model forward passes, metric calculations, and data-preparation utilities. The training script also supports a one-batch smoke test before long experiments.
 
-## Source Attribution
+## Sources
 
-The model implementation is based on the official U-KAN segmentation project and rewritten for this course project. Dataset preparation, training, evaluation, result aggregation, and visualization scripts are included so that experiments can be reproduced from the public datasets and saved configuration files.
+Our team reimplemented the segmentation pipeline from [U-KAN Makes Strong Backbone for Medical Image Segmentation and Generation](https://github.com/CUHK-AIM-Group/U-KAN). This repository contains our course experiments, including data preparation, training, evaluation and visualization code.
+
+[BUSI dataset](https://www.kaggle.com/datasets/aryashah2k/breast-ultrasound-images-dataset) · [CVC-ClinicDB dataset](https://www.kaggle.com/datasets/balraj98/cvcclinicdb)
